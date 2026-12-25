@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>INRP Perp Protocol V19 — Admin, Batch Router & Public 1% Bounty Keeper</title>
+<style>
+body { font-family: system-ui, sans-serif; background: #0b1120; color: #e2e8f0; max-width: 1120px; margin: 20px auto; padding: 16px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.card { background: #1e293b; border-radius: 10px; padding: 18px; border: 1px solid #334155; margin-bottom: 16px; }
+h2, h3 { margin-top: 0; color: #38bdf8; }
+label { display: block; font-size: 12px; color: #94a3b8; margin-top: 9px; }
+input, select, textarea { width: 100%; padding: 8px; margin-top: 4px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; box-sizing: border-box; font-size: 13px; }
+button { margin-top: 10px; padding: 9px 14px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; background: #0284c7; color: #fff; font-size: 13px; }
+button.green { background: #10b981; color: #064e3b; }
+button.red { background: #ef4444; color: #fff; }
+button.amber { background: #f59e0b; color: #451a03; }
+.stat { font-size: 13px; background: #0f172a; padding: 7px 12px; border-radius: 6px; margin-top: 5px; display: flex; justify-content: space-between; }
+#log { background: #020617; padding: 12px; border-radius: 8px; height: 210px; overflow-y: auto; font-family: monospace; font-size: 12px; border: 1px solid #334155; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+</head>
+<body>
+<div class="card">
+<h2>1. Wallet & Contract Connection (BNB Smart Chain Mainnet · Safe Apps + Admin + Keeper)</h2>
+<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+<button type="button" class="green" onclick="connectSafeApp()">Connect Safe</button>
+<button type="button" onclick="connectInjected()">Connect Injected Wallet</button>
+<button type="button" onclick="connectWalletConnect()">Connect via WalletConnect</button>
+<span id="walletStatus" style="font-size:13px; color:#34d399;">Not connected · Chain ID 56</span>
+</div>
+<div class="grid">
+<div>
+<label>BSC RPC URL & WalletConnect Project ID</label>
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+<input id="rpcUrl" value="https://bsc-dataseed.bnbchain.org" />
+<input id="wcProjectId" value="ccef25dcfdb87869f9617936952c987d" />
+</div>
+
+<label>INRP Token Address</label>
+<input id="inrpAddr" value="0x33987b4B97033DfB0943c4eE67C4aaDD146eE580" />
+</div>
+<div>
+<label>Perp Protocol V19 Address</label>
+<input id="v19Addr" value="0x6Ef3F5dBDc295269a1C92068589C9B0bd141dCaa" />
+<label>Chainlink Oracle Router Address</label>
+<input id="oracleAddr" value="0x4b1714a244B61a3CEE0Cdf437906f0B95d11e26c" />
+<label>Fee Vault V2 & P2P Marketplace V5 Addresses</label>
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+<input id="vaultAddr" value="0x2E6Aaf01925B7c41740312b55784E1807ABb65D3" />
+<input id="mktAddr" value="0x6fcA1504F853E312837A8d5a6f520A0Cf7de63cA" />
+</div>
+</div>
+</div>
+<button type="button" onclick="refreshStats()">Load Live Protocol & Fee Reserve Analytics</button>
+</div>
+
+<div class="card">
+<h3>2. Permissionless 24/7 Keeper Bot (Earns 1.00% INRP Bounty on Liquidations)</h3>
+<p style="font-size:12px; color:#94a3b8; margin:0 0 8px 0;">Runs with a connected, transaction-capable wallet. It scans active markets every 10 seconds for liquidations, take-profit redemptions and abandoned zero-NAV holders. Safe mode is supported for admin actions, but unattended keeper execution is disabled in Safe because each Safe transaction requires owner review and execution.</p>
+<button type="button" class="green" id="startKeeperBtn" onclick="startKeeper()">Start 24/7 Public Keeper Bot</button>
+<button type="button" class="red" id="stopKeeperBtn" onclick="stopKeeper()" disabled>Stop Keeper Bot</button>
+</div>
+
+<div class="grid">
+<div class="card">
+<h3>3. Fee Reserve, Admin Seed Loan & Yield Analytics</h3>
+<div class="stat"><span>LP Main Vault Liquidity (INRP):</span><strong id="stPoolLiq">-</strong></div>
+<div class="stat"><span>Admin Seed Loan Balance (INRP):</span><strong id="stAdminSeed">-</strong></div>
+<div class="stat"><span>Total Available Fee Reserve (INRP):</span><strong id="stAvailYield">-</strong></div>
+<div class="stat"><span>Max Unhedged Skew Cap Per Asset (3% Default):</span><strong id="stMaxSkewCap">-</strong></div>
+<div class="stat"><span>Accrued Borrow / Funding / Liq (INRP):</span><strong id="stAccruedBreakdown">-</strong></div>
+<div class="stat"><span>Active Trader Collateral (INRP):</span><strong id="stActiveCol">-</strong></div>
+
+<label>Admin Seed Loan (Deposit or Priority Withdraw in INRP)</label>
+<input id="seedAmt" placeholder="e.g. 100000" />
+<button type="button" class="green" onclick="seedAction(true)">Approve & Deposit Seed INRP</button>
+<button type="button" class="amber" onclick="seedAction(false)">Withdraw Seed INRP</button>
+
+<label>Settle Earned INRP Yield (Above Seed Balance)</label>
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+<input id="yieldAmt" placeholder="Amount in INRP" />
+<select id="yieldDest">
+<option value="0">0: Compound to LP Pool</option>
+<option value="1">1: Send INRP to Treasury</option>
+<option value="2">2: Swap to USDT & Distribute</option>
+</select>
+</div>
+<button type="button" onclick="settleInrpYield()">Execute Yield Settlement</button>
+</div>
+
+<div class="card">
+<h3>4. Batch Oracle & V19 Asset / Cross-Pair Registration</h3>
+<label>Step A: Wire INRP/USDT Pool Feed on Oracle Router</label>
+<div style="display:grid; grid-template-columns:1fr 2fr; gap:6px;">
+<input id="poolTicker" value="USDT" />
+<input id="usdtPoolAddr" value="0xdfC44A2cb792BA070DF2D75a650C49147EfF6e66" />
+</div>
+<button type="button" class="green" onclick="wireUsdtPoolFeed()">1-Click Set USDT/INRP Pool Feed</button>
+
+<label>Step B: Batch Register Chainlink Feeds on Oracle Router (JSON)</label>
+<textarea id="oracleBatchJson" rows="2">[
+{ "ticker": "BTC", "feed": "0x264990fbd0A4796A3E3d8E37C4d5F87a3aCa5Ebf" },
+{ "ticker": "ETH", "feed": "0x9ef1B8c0E4F7dc8bF5719Ea496883DC6401d5b2e" },
+{ "ticker": "BNB", "feed": "0x0567F2323251f0Aab15c8dFb1967E4e8A7D42aeE" }
+]</textarea>
+<button type="button" onclick="batchRegisterOracleFeeds()">Batch Register Chainlink Feeds</button>
+
+<hr style="border-color:#334155; margin:10px 0;" />
+<label>Step C: Batch Register Base Assets in V19 (1 Transaction)</label>
+<textarea id="v19BaseBatchJson" rows="2">[
+{ "ticker": "USDT", "useOracle": false, "fixedPrice": "99000000000000000000" },
+{ "ticker": "BTC", "useOracle": true, "fixedPrice": "0" },
+{ "ticker": "ETH", "useOracle": true, "fixedPrice": "0" },
+{ "ticker": "BNB", "useOracle": true, "fixedPrice": "0" }
+]</textarea>
+<select id="assetMode">
+<option value="1" selected>Mode 1: Yield-Backed (3% Skew Cap + Per-User 20% Asset TP)</option>
+<option value="0">Mode 0: Pure P2P (100% Opposing Collateral)</option>
+</select>
+<button type="button" class="green" onclick="batchRegisterV19Base()">Batch Register Base Assets in V19</button>
+
+<label>Step D: Batch Create Derived Cross Pairs in V19 (1 Transaction)</label>
+<textarea id="v19CrossBatchJson" rows="2">[
+{ "cross": "BTC/ETH", "base": "BTC", "quote": "ETH" },
+{ "cross": "ETH/BNB", "base": "ETH", "quote": "BNB" }
+]</textarea>
+<button type="button" class="amber" onclick="batchCreateV19Cross()">Batch Create Cross Pairs (Mode 1)</button>
+</div>
+</div>
+
+<div class="grid">
+<div class="card">
+<h3>5. Protocol Parameters, Fees & Take-Profit Controls</h3>
+<label>Protocol Params (MaxLev, MaintBps 10=0.1%, MTM%, Skew1%, SpreadBps, LPBorrow%, BorrowHr, FundCut%, SkewMult%)</label>
+<div style="display:grid; grid-template-columns:repeat(5,1fr); gap:4px;">
+<input id="pLev" value="100" title="Max Leverage (1-1000)" />
+<input id="pMaint" value="10" title="Maint Margin Bps (10=0.1%, 1000=10%)" />
+<input id="pMtm" value="0" title="MTM Buffer Bps (0=0%)" />
+<input id="pSkew1" value="300" title="Mode 1 Skew Bps (300=3%)" />
+<input id="pSpread" value="20" title="Execution Spread Bps (20=0.2%)" />
+</div>
+<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin-top:4px;">
+<input id="pLpBorrow" value="5000" title="LP Borrow Share Bps (5000=50%)" />
+<input id="pBorrowHr" value="1" title="Borrow Bps/Hr (1=0.01%/hr)" />
+<input id="pFundCut" value="1000" title="Funding Protocol Cut Bps (1000=10%)" />
+<input id="pSkewMult" value="20000" title="Funding Skew Mult Bps (20000=2x)" />
+</div>
+<button type="button" onclick="updateProtocolParams()">Update Protocol Parameters</button>
+
+<label>Fee Rates (CreateINRP, OpenBps, CloseBps, MintBps, RedeemBps, BuySwapBps, SellSwapBps)</label>
+<div style="display:grid; grid-template-columns:repeat(7,1fr); gap:3px;">
+<input id="fCreate" value="0" title="Create Market Fee INRP" />
+<input id="fOpen" value="0" title="Open Bps (0)" />
+<input id="fClose" value="100" title="Close Bps (100)" />
+<input id="fMint" value="0" title="Mint Bps (0+0=0%)" />
+<input id="fBurn" value="200" title="Redeem Bps (100+200=300=3%)" />
+<input id="fBuy" value="50" title="Buy Swap Bps (0.5%)" />
+<input id="fSell" value="50" title="Sell Swap Bps (0.5%)" />
+</div>
+<button type="button" onclick="updateFeeRates()">Update V19 Fee Rates</button>
+
+<label>Per-User Underlying Asset Take-Profit Cap % (Default: Enabled at ±20% = 2000 bps)</label>
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+<select id="tpEnabled"><option value="true" selected>Enabled (true)</option><option value="false">Disabled (false)</option></select>
+<input id="tpCapBps" value="2000" title="2000 = ±20% Underlying Asset Move" />
+</div>
+<button type="button" class="amber" onclick="updateTakeProfit()">Save Take-Profit Config</button>
+</div>
+
+<div class="card">
+<h3>6. Fee Vault V2 & Separate Security Controls</h3>
+<label>Fee Vault V2 USDT Share Splits (LP Bps, Treasury Bps, Insurance Bps = 10000)</label>
+<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px;">
+<input id="vLpBps" value="6000" />
+<input id="vTreasBps" value="3000" />
+<input id="vInsBps" value="1000" />
+</div>
+<button type="button" onclick="updateVaultShares()">Update Fee Vault Shares</button>
+<button type="button" class="green" onclick="withdrawVaultFees()">Withdraw Treasury/Insurance USDT</button>
+
+<label>Blacklist / Unblacklist Wallet (Separate setBlacklist)</label>
+<div style="display:grid; grid-template-columns:2fr 1fr 1fr; gap:4px;">
+<input id="blkAddr" placeholder="0x..." />
+<button type="button" class="red" style="margin-top:4px;" onclick="setUserBlacklist(true)">Blacklist</button>
+<button type="button" style="margin-top:4px;" onclick="setUserBlacklist(false)">Unblock</button>
+</div>
+
+<hr style="border-color:#334155; margin:12px 0;" />
+<button type="button" class="red" onclick="setProtocolPause(true)">PAUSE PROTOCOL (setPaused)</button>
+<button type="button" class="green" onclick="setProtocolPause(false)">UNPAUSE PROTOCOL (setPaused)</button>
+</div>
+</div>
+
+<div class="card">
+<strong>Live Admin & Keeper Log</strong>
+<div id="log" style="margin-top:8px;"></div>
+</div>
+
+<script>
+"use strict";
+
+const BSC_CHAIN_ID = 56;
+const BSC_CHAIN_HEX = "0x38";
+const BSC_RPC = "https://bsc-dataseed.bnbchain.org";
+const WC_PROJECT_DEFAULT = "ccef25dcfdb87869f9617936952c987d";
+
+let signer = null;
+let injectedProvider = null;
+let wcProviderInstance = null;
+let safeSdk = null;
+let safeInfo = null;
+let safeMode = false;
+let activeAddress = null;
+let keeperTimer = null;
+let keeperBusy = false;
+
+const V19_ABI = [
+"function totalPoolLiquidityINRP() view returns (uint256)",
+"function adminSeedReserveINRP() view returns (uint256)",
+"function availableInrpYield() view returns (uint256)",
+"function mode1SkewMultiplierBps() view returns (uint256)",
+"function accruedBorrowFeesINRP() view returns (uint256)",
+"function accruedFundingCutINRP() view returns (uint256)",
+"function accruedLiquidationPenaltiesINRP() view returns (uint256)",
+"function totalActiveCollateralINRP() view returns (uint256)",
+"function nextMarketId() view returns (uint256)",
+"function maintenanceMarginBps() view returns (uint256)",
+"function takeProfitEnabled() view returns (bool)",
+"function takeProfitCapBps() view returns (uint256)",
+"function ABANDON_BURN_PERIOD() view returns (uint256)",
+"function BPS_DIVISOR() view returns (uint256)",
+"function userEntryPrice(uint256,address) view returns (uint256)",
+"function getMarketInfo(uint256) view returns (bytes32 assetId, address marketToken, bool isLong, uint256 leverage, uint256 totalCollateralINRP, uint256 positionSizeINRP, uint256 entryPrice, uint256 zeroValueSince, bool isActive)",
+"function getEffectiveAssetPrice(bytes32) view returns (uint256)",
+"function getMarketNAV(uint256) view returns (uint256)",
+"function depositFeeReserveSeed(uint256)",
+"function withdrawFeeReserveSeed(uint256)",
+"function settleAccruedInrpYield(uint256,uint8)",
+"function registerInrpBasePairsBatch(bytes32[],bool[],uint256[],uint256,uint8)",
+"function createDerivedCrossPairsBatch(bytes32[],bytes32[],bytes32[],uint256,uint8)",
+"function setProtocolParams(uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256)",
+"function setFeeRates(uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256)",
+"function setTakeProfitConfig(bool,uint256)",
+"function autoRedeemUserAtTakeProfit(uint256,address) returns (uint256)",
+"function liquidateMarket(uint256)",
+"function burnAbandonedZeroValueHolder(uint256,address)",
+"function setBlacklist(address,bool)",
+"function setPaused(bool)"
+];
+
+const ORACLE_ABI = [
+"function setInrpPoolFeed(string,address)",
+"function setFeedsBatch(string[],address[])"
+];
+const VAULT_ABI = [
+"function setFeeShares(uint256,uint256,uint256)",
+"function withdrawAccumulatedFeesUSDT()"
+];
+const ERC20_ABI = [
+"function approve(address,uint256) returns (bool)",
+"function balanceOf(address) view returns (uint256)",
+"event Transfer(address indexed from, address indexed to, uint256 value)"
+];
+
+function $(id) { return document.getElementById(id); }
+function logMsg(message) {
+  const box = $("log");
+  const line = document.createElement("div");
+  const stamp = new Date().toLocaleTimeString();
+  line.textContent = "[" + stamp + "] " + String(message);
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+function rpcProvider() {
+  const url = $("rpcUrl").value.trim() || BSC_RPC;
+  return new ethers.JsonRpcProvider(url, { name: "bnb", chainId: BSC_CHAIN_ID }, { batchMaxCount: 1 });
+}
+function getReadContract(address, abi) {
+  if (!ethers.isAddress(address)) throw new Error("Enter a valid contract address.");
+  return new ethers.Contract(address, abi, rpcProvider());
+}
+function getWriteContext() {
+  if (!activeAddress) throw new Error("Connect Safe, an injected wallet, or WalletConnect first.");
+  if (safeMode) {
+    if (!safeSdk) throw new Error("Safe Apps SDK is not initialized.");
+    if (Number(safeInfo.chainId) !== BSC_CHAIN_ID) throw new Error("Switch the Safe to BNB Smart Chain (chain ID 56).");
+    return { safe: true };
+  }
+  if (!signer) throw new Error("Wallet signer is unavailable. Reconnect your wallet.");
+  return { safe: false, signer };
+}
+function ifaceFor(abi) { return new ethers.Interface(abi); }
+function txCall(address, abi, method, args) {
+  if (!ethers.isAddress(address)) throw new Error("Invalid destination contract address: " + address);
+  const iface = ifaceFor(abi);
+  return { to: ethers.getAddress(address), value: "0", data: iface.encodeFunctionData(method, args || []) };
+}
+async function submitCalls(calls, description) {
+  getWriteContext();
+  if (!Array.isArray(calls) || calls.length === 0) throw new Error("No transaction calls supplied.");
+  if (safeMode) {
+    const result = await safeSdk.txs.send({ txs: calls });
+    const hash = result && (result.safeTxHash || result.txHash);
+    logMsg((description || "Action") + " submitted to Safe for owner review" + (hash ? " (Safe tx: " + hash + ")" : "") + ". It is not executed until approved in Safe.");
+    return result;
+  }
+  for (let i = 0; i < calls.length; i++) {
+    const tx = await signer.sendTransaction({
+      to: calls[i].to,
+      value: BigInt(calls[i].value || "0"),
+      data: calls[i].data
+    });
+    logMsg("Transaction submitted: " + tx.hash);
+    const receipt = await tx.wait();
+    if (!receipt || receipt.status !== 1) throw new Error("Transaction " + (i + 1) + " failed.");
+  }
+  logMsg((description || "Action") + " confirmed on-chain.");
+  return true;
+}
+async function ensureBsc(eip1193) {
+  const id = await eip1193.request({ method: "eth_chainId" });
+  if (String(id).toLowerCase() === BSC_CHAIN_HEX) return;
+  try {
+    await eip1193.request({ method: "wallet_switchEthereumChain", params: [{ chainId: BSC_CHAIN_HEX }] });
+  } catch (err) {
+    if (err.code !== 4902) throw err;
+    await eip1193.request({ method: "wallet_addEthereumChain", params: [{
+      chainId: BSC_CHAIN_HEX,
+      chainName: "BNB Smart Chain",
+      nativeCurrency: { name: "BNB", symbol: "BNB", decimals: 18 },
+      rpcUrls: [BSC_RPC],
+      blockExplorerUrls: ["https://bscscan.com"]
+    }] });
+  }
+}
+async function connectSafeApp() {
+  try {
+    const mod = await import("https://esm.sh/@safe-global/safe-apps-sdk@9.0.0");
+    const SafeAppsSDK = mod.default || mod.SafeAppsSDK;
+    if (!SafeAppsSDK) throw new Error("Safe Apps SDK failed to load.");
+    const sdk = new SafeAppsSDK();
+    const info = await sdk.safe.getInfo();
+    if (!info || !info.safeAddress || info.chainId == null) throw new Error("Safe context was not returned. Open this app from Safe → Apps.");
+    safeSdk = sdk;
+    safeInfo = info;
+    safeMode = true;
+    activeAddress = ethers.getAddress(info.safeAddress);
+    signer = null;
+    injectedProvider = null;
+    const chain = Number(info.chainId);
+    $("walletStatus").textContent = "Safe Multisig: " + activeAddress + (chain === BSC_CHAIN_ID ? " · BSC" : " · Wrong chain " + chain);
+    logMsg("Safe custom app detected: " + activeAddress);
+    if (chain !== BSC_CHAIN_ID) logMsg("Switch the Safe network to BNB Smart Chain (56) in the Safe interface.");
+    else logMsg("Safe is ready. Write actions create Safe transaction proposals for owner approval.");
+    refreshStats();
+  } catch (e) {
+    logMsg("Safe detection/connection error: " + (e.shortMessage || e.message));
+  }
+}
+async function connectInjected() {
+  try {
+    if (safeMode) { logMsg("Safe is already the active wallet. Review Safe proposals in the Safe interface."); return; }
+    const eth = window.ethereum;
+    if (!eth) throw new Error("No injected wallet detected. Open inside Safe or use WalletConnect.");
+    const providers = Array.isArray(eth.providers) ? eth.providers : [eth];
+    const chosen = providers.find(p => p.isMetaMask) || providers[0];
+    await chosen.request({ method: "eth_requestAccounts" });
+    await ensureBsc(chosen);
+    const bp = new ethers.BrowserProvider(chosen, "any");
+    signer = await bp.getSigner();
+    activeAddress = await signer.getAddress();
+    injectedProvider = chosen;
+    safeMode = false;
+    safeSdk = null;
+    safeInfo = null;
+    $("walletStatus").textContent = "Connected: " + activeAddress;
+    logMsg("Injected wallet connected on BNB Smart Chain (56).");
+    bindWalletEvents(chosen);
+    refreshStats();
+  } catch (e) { logMsg("Wallet connection error: " + (e.shortMessage || e.message)); }
+}
+async function connectWalletConnect() {
+  try {
+    if (safeMode) { logMsg("Safe is already active; WalletConnect is not required inside Safe."); return; }
+    const projectId = $("wcProjectId").value.trim();
+    if (!projectId) throw new Error("Enter a WalletConnect Project ID.");
+    const mod = await import("https://esm.sh/@walletconnect/ethereum-provider@2.17.0");
+    const EthereumProvider = mod.EthereumProvider || mod.default;
+    wcProviderInstance = await EthereumProvider.init({
+      projectId,
+      chains: [BSC_CHAIN_ID],
+      optionalChains: [BSC_CHAIN_ID],
+      showQrModal: true,
+      rpcMap: { [BSC_CHAIN_ID]: BSC_RPC }
+    });
+    await wcProviderInstance.connect();
+    await ensureBsc(wcProviderInstance);
+    const bp = new ethers.BrowserProvider(wcProviderInstance, "any");
+    signer = await bp.getSigner();
+    activeAddress = await signer.getAddress();
+    injectedProvider = wcProviderInstance;
+    safeMode = false;
+    $("walletStatus").textContent = "Connected (WalletConnect): " + activeAddress;
+    logMsg("WalletConnect connected on BNB Smart Chain (56).");
+    bindWalletEvents(wcProviderInstance);
+    refreshStats();
+  } catch (e) { logMsg("WalletConnect error: " + (e.shortMessage || e.message)); }
+}
+function bindWalletEvents(provider) {
+  if (!provider || !provider.on) return;
+  provider.on("accountsChanged", async accounts => {
+    if (!accounts || !accounts.length) {
+      signer = null; activeAddress = null; $("walletStatus").textContent = "Not connected";
+    } else {
+      const bp = new ethers.BrowserProvider(provider, "any");
+      signer = await bp.getSigner(); activeAddress = await signer.getAddress();
+      $("walletStatus").textContent = "Connected: " + activeAddress;
+    }
+    refreshStats();
+  });
+  provider.on("chainChanged", async chainId => {
+    if (String(chainId).toLowerCase() !== BSC_CHAIN_HEX) {
+      signer = null;
+      $("walletStatus").textContent = "Wrong network — switch to BSC (56)";
+      logMsg("Wallet network changed. Switch back to BNB Smart Chain (56).");
+    } else {
+      const bp = new ethers.BrowserProvider(provider, "any");
+      signer = await bp.getSigner(); activeAddress = await signer.getAddress();
+      $("walletStatus").textContent = "Connected: " + activeAddress;
+    }
+    refreshStats();
+  });
+}
+
+async function refreshStats() {
+  try {
+    const v19 = getReadContract($("v19Addr").value.trim(), V19_ABI);
+    const [availY, mult, pool, seed, activeCol, bFee, fCut, liqPen] = await Promise.all([
+      v19.availableInrpYield(), v19.mode1SkewMultiplierBps(), v19.totalPoolLiquidityINRP(),
+      v19.adminSeedReserveINRP(), v19.totalActiveCollateralINRP(), v19.accruedBorrowFeesINRP(),
+      v19.accruedFundingCutINRP(), v19.accruedLiquidationPenaltiesINRP()
+    ]);
+    $("stPoolLiq").textContent = ethers.formatUnits(pool, 6);
+    $("stAdminSeed").textContent = ethers.formatUnits(seed, 6);
+    $("stAvailYield").textContent = ethers.formatUnits(availY, 6);
+    $("stMaxSkewCap").textContent = ethers.formatUnits((availY * mult) / 10000n, 6);
+    $("stActiveCol").textContent = ethers.formatUnits(activeCol, 6);
+    $("stAccruedBreakdown").textContent = [bFee, fCut, liqPen].map(v => ethers.formatUnits(v, 6)).join(" / ");
+    logMsg("Protocol and fee-reserve analytics refreshed.");
+  } catch (e) { logMsg("Analytics error: " + (e.shortMessage || e.message)); }
+}
+async function runAction(label, calls) {
+  try { await submitCalls(calls, label); refreshStats(); }
+  catch (e) { logMsg(label + " error: " + (e.shortMessage || e.message)); }
+}
+async function seedAction(isDeposit) {
+  try {
+    getWriteContext();
+    const v19 = $("v19Addr").value.trim(), inrp = $("inrpAddr").value.trim();
+    const amt = ethers.parseUnits($("seedAmt").value.trim(), 6);
+    const calls = [];
+    if (isDeposit) calls.push(txCall(inrp, ERC20_ABI, "approve", [v19, amt]));
+    calls.push(txCall(v19, V19_ABI, isDeposit ? "depositFeeReserveSeed" : "withdrawFeeReserveSeed", [amt]));
+    await runAction(isDeposit ? "Admin seed deposit" : "Admin seed withdrawal", calls);
+  } catch (e) { logMsg("Seed action error: " + (e.shortMessage || e.message)); }
+}
+async function settleInrpYield() {
+  try {
+    const v19 = $("v19Addr").value.trim();
+    await runAction("INRP yield settlement", [txCall(v19, V19_ABI, "settleAccruedInrpYield", [
+      ethers.parseUnits($("yieldAmt").value.trim(), 6), Number($("yieldDest").value)
+    ])]);
+  } catch (e) { logMsg("Yield settlement error: " + (e.shortMessage || e.message)); }
+}
+async function wireUsdtPoolFeed() {
+  await runAction("Wire INRP/USDT pool feed", [txCall($("oracleAddr").value.trim(), ORACLE_ABI, "setInrpPoolFeed", [
+    $("poolTicker").value.trim(), $("usdtPoolAddr").value.trim()
+  ])]);
+}
+async function batchRegisterOracleFeeds() {
+  try {
+    const list = JSON.parse($("oracleBatchJson").value);
+    if (!Array.isArray(list) || !list.length) throw new Error("JSON must be a non-empty array.");
+    await runAction("Batch oracle feed registration", [txCall($("oracleAddr").value.trim(), ORACLE_ABI, "setFeedsBatch", [
+      list.map(i => String(i.ticker)), list.map(i => ethers.getAddress(i.feed))
+    ])]);
+  } catch (e) { logMsg("Oracle batch error: " + (e.shortMessage || e.message)); }
+}
+async function batchRegisterV19Base() {
+  try {
+    const list = JSON.parse($("v19BaseBatchJson").value);
+    if (!Array.isArray(list) || !list.length) throw new Error("JSON must be a non-empty array.");
+    await runAction("Batch V19 base asset registration", [txCall($("v19Addr").value.trim(), V19_ABI, "registerInrpBasePairsBatch", [
+      list.map(i => ethers.keccak256(ethers.toUtf8Bytes(i.ticker))),
+      list.map(i => Boolean(i.useOracle)),
+      list.map(i => BigInt(i.fixedPrice || "0")),
+      11574074074, Number($("assetMode").value)
+    ])]);
+  } catch (e) { logMsg("Base asset batch error: " + (e.shortMessage || e.message)); }
+}
+async function batchCreateV19Cross() {
+  try {
+    const list = JSON.parse($("v19CrossBatchJson").value);
+    if (!Array.isArray(list) || !list.length) throw new Error("JSON must be a non-empty array.");
+    await runAction("Batch V19 cross-pair creation", [txCall($("v19Addr").value.trim(), V19_ABI, "createDerivedCrossPairsBatch", [
+      list.map(i => ethers.keccak256(ethers.toUtf8Bytes(i.cross))),
+      list.map(i => ethers.keccak256(ethers.toUtf8Bytes(i.base))),
+      list.map(i => ethers.keccak256(ethers.toUtf8Bytes(i.quote))),
+      11574074074, Number($("assetMode").value)
+    ])]);
+  } catch (e) { logMsg("Cross-pair batch error: " + (e.shortMessage || e.message)); }
+}
+async function updateProtocolParams() {
+  const v = $("v19Addr").value.trim();
+  await runAction("Protocol parameter update", [txCall(v, V19_ABI, "setProtocolParams", [
+    ...["pLev","pMaint","pMtm","pSkew1","pSpread","pLpBorrow","pBorrowHr","pFundCut","pSkewMult"].map(id => BigInt($(id).value.trim()))
+  ])]);
+}
+async function updateFeeRates() {
+  const v = $("v19Addr").value.trim();
+  await runAction("V19 fee-rate update", [txCall(v, V19_ABI, "setFeeRates", [
+    ethers.parseUnits($("fCreate").value.trim(), 6),
+    ...["fOpen","fClose","fMint","fBurn","fBuy","fSell"].map(id => BigInt($(id).value.trim())),
+    0
+  ])]);
+}
+async function updateTakeProfit() {
+  await runAction("Take-profit configuration", [txCall($("v19Addr").value.trim(), V19_ABI, "setTakeProfitConfig", [
+    $("tpEnabled").value === "true", BigInt($("tpCapBps").value.trim())
+  ])]);
+}
+async function updateVaultShares() {
+  await runAction("Fee Vault share update", [txCall($("vaultAddr").value.trim(), VAULT_ABI, "setFeeShares", [
+    BigInt($("vLpBps").value.trim()), BigInt($("vTreasBps").value.trim()), BigInt($("vInsBps").value.trim())
+  ])]);
+}
+async function withdrawVaultFees() {
+  await runAction("Withdraw accumulated Vault fees", [txCall($("vaultAddr").value.trim(), VAULT_ABI, "withdrawAccumulatedFeesUSDT", [])]);
+}
+async function setUserBlacklist(state) {
+  await runAction("User blacklist update", [txCall($("v19Addr").value.trim(), V19_ABI, "setBlacklist", [
+    ethers.getAddress($("blkAddr").value.trim()), Boolean(state)
+  ])]);
+}
+async function setProtocolPause(state) {
+  await runAction(state ? "Pause protocol" : "Unpause protocol", [txCall($("v19Addr").value.trim(), V19_ABI, "setPaused", [Boolean(state)])]);
+}
+
+/* Public keeper:
+   - Uses the connected EOA/WalletConnect signer to execute permissionless calls.
+   - Deliberately refuses Safe mode: Safe owners must review each proposal, so a
+     10-second unattended loop would create repeated proposals and is unsafe.
+*/
+async function startKeeper() {
+  try {
+    if (safeMode) throw new Error("Keeper automation is disabled in Safe mode. Connect a dedicated public keeper wallet; Safe is for reviewed admin proposals.");
+    getWriteContext();
+    if (keeperTimer) return;
+    $("startKeeperBtn").disabled = true;
+    $("stopKeeperBtn").disabled = false;
+    logMsg("Keeper started. It will scan every 10 seconds using the connected wallet.");
+    keeperTimer = setInterval(runKeeperCycle, 10000);
+    await runKeeperCycle();
+  } catch (e) {
+    $("startKeeperBtn").disabled = false;
+    $("stopKeeperBtn").disabled = true;
+    logMsg("Keeper start error: " + (e.shortMessage || e.message));
+  }
+}
+async function runKeeperCycle() {
+  if (keeperBusy || safeMode || !signer) return;
+  keeperBusy = true;
+  try {
+    const provider = rpcProvider();
+    const v19Read = new ethers.Contract($("v19Addr").value.trim(), V19_ABI, provider);
+    const v19Write = new ethers.Contract($("v19Addr").value.trim(), V19_ABI, signer);
+    const [nextId, maintBps, tpOn, tpCapBps, abandonSec, bpsDiv] = await Promise.all([
+      v19Read.nextMarketId(), v19Read.maintenanceMarginBps(), v19Read.takeProfitEnabled(),
+      v19Read.takeProfitCapBps(), v19Read.ABANDON_BURN_PERIOD(), v19Read.BPS_DIVISOR()
+    ]);
+    const nowSec = Math.floor(Date.now() / 1000);
+    for (let id = 1; id < Number(nextId); id++) {
+      const m = await v19Read.getMarketInfo(id);
+      if (!m.isActive) continue;
+      const [nav, curPx] = await Promise.all([v19Read.getMarketNAV(id), v19Read.getEffectiveAssetPrice(m.assetId)]);
+      const token = new ethers.Contract(m.marketToken, ERC20_ABI, provider);
+      const logs = await token.queryFilter(token.filters.Transfer(), -50000);
+      const holders = new Set(logs.map(x => x.args.to).filter(a => a !== ethers.ZeroAddress));
+      if (nav === 0n && Number(m.zeroValueSince) > 0 && nowSec >= Number(m.zeroValueSince) + Number(abandonSec)) {
+        for (const holder of holders) {
+          if ((await token.balanceOf(holder)) > 0n) {
+            logMsg("[BURN] Candidate holder " + holder + " on market #" + id);
+            await (await v19Write.burnAbandonedZeroValueHolder(id, holder)).wait();
+          }
+        }
+        continue;
+      }
+      if (tpOn && tpCapBps > 0n && nav > 0n) {
+        for (const holder of holders) {
+          if ((await token.balanceOf(holder)) === 0n) continue;
+          const entry = await v19Read.userEntryPrice(id, holder);
+          if (entry === 0n) continue;
+          const hit = m.isLong
+            ? curPx >= (entry * (bpsDiv + tpCapBps)) / bpsDiv
+            : curPx <= (entry * (bpsDiv - tpCapBps)) / bpsDiv;
+          if (hit) {
+            logMsg("[AUTO-TP] Candidate holder " + holder + " on market #" + id);
+            await (await v19Write.autoRedeemUserAtTakeProfit(id, holder)).wait();
+          }
+        }
+      }
+      if (m.positionSizeINRP === 0n || m.entryPrice === 0n) continue;
+      const profitable = m.isLong ? curPx > m.entryPrice : m.entryPrice > curPx;
+      const diff = curPx > m.entryPrice ? curPx - m.entryPrice : m.entryPrice - curPx;
+      const delta = (m.positionSizeINRP * diff) / m.entryPrice;
+      const collateral = profitable ? m.totalCollateralINRP + delta :
+        (delta >= m.totalCollateralINRP ? 0n : m.totalCollateralINRP - delta);
+      if (collateral <= (m.positionSizeINRP * maintBps) / bpsDiv) {
+        logMsg("[LIQUIDATE] Candidate market #" + id);
+        await (await v19Write.liquidateMarket(id)).wait();
+      }
+    }
+  } catch (e) { logMsg("[Keeper] " + (e.shortMessage || e.message)); }
+  finally { keeperBusy = false; }
+}
+function stopKeeper() {
+  if (keeperTimer) clearInterval(keeperTimer);
+  keeperTimer = null;
+  $("startKeeperBtn").disabled = false;
+  $("stopKeeperBtn").disabled = true;
+  logMsg("Keeper stopped.");
+}
+
+// Auto-detect Safe Apps context when loaded inside Safe's iframe.
+window.addEventListener("load", () => {
+  $("wcProjectId").value = $("wcProjectId").value || WC_PROJECT_DEFAULT;
+  setTimeout(() => {
+    connectSafeApp().then(() => {
+      if (!safeMode) logMsg("Safe context not detected. Connect an injected wallet or WalletConnect if using a regular browser.");
+    });
+  }, 250);
+});
+</script>
+  </body>
+</html>
