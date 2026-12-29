@@ -20,6 +20,25 @@ button.amber { background: #f59e0b; color: #451a03; }
 <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
 </head>
 <body>
+<div style="display:flex; align-items:center; gap:12px;">
+<svg xmlns="http://w3.org" width="44" height="44" viewBox="0 0 512 512" style="flex-shrink:0;">
+<circle cx="256" cy="256" r="240" fill="#007982" stroke="#38bdf8" stroke-width="10" />
+<path d="M126 132 H312 C394 132, 430 180, 430 238 C430 298, 390 344, 308 344 H228 L330 462 C280 458, 240 434, 212 392 L134 282 H292 C332 282, 352 262, 352 238 C352 214, 332 194, 292 194 H166 Z" fill="#ffffff" />
+<path d="M368 116 L422 116 L422 170 M364 174 L418 120" fill="none" stroke="#ffffff" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
+<text x="334" y="460" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="76" fill="#ffffff">P</text>
+</svg>
+<div>
+<div style="font-weight:800; font-size:20px; color:#ffffff; letter-spacing:-0.01em;">
+INRprime <span style="color:##0b1120;">PERP DEX</span>
+</div>
+<div style="font-size:11px; letter-spacing:1.8px; color:#94a3b8; font-weight:700;">
+NEXT-GEN INRP PERPETUALS
+</div>
+</div>                                                    
+</div>
+<div style="font-weight:800; font-size:20px; color:#0f172a; letter-spacing:-0.01em;">
+INRprime <span style="color:#0f172a;">PERP DEX</span>
+</div>
 <div class="card">
 <h2>1. Wallet & Contract Connection (BNB Smart Chain Mainnet · Safe Apps + Admin + Keeper)</h2>
 <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
@@ -264,382 +283,390 @@ const ERC20_ABI = [
 
 function $(id) { return document.getElementById(id); }
 function logMsg(message) {
-  const box = $("log");
-  const line = document.createElement("div");
-  const stamp = new Date().toLocaleTimeString();
-  line.textContent = "[" + stamp + "] " + String(message);
-  box.appendChild(line);
-  box.scrollTop = box.scrollHeight;
+const box = $("log");
+const line = document.createElement("div");
+const stamp = new Date().toLocaleTimeString();
+line.textContent = "[" + stamp + "] " + String(message);
+box.appendChild(line);
+box.scrollTop = box.scrollHeight;
 }
 function rpcProvider() {
-  const url = $("rpcUrl").value.trim() || BSC_RPC;
-  return new ethers.JsonRpcProvider(url, { name: "bnb", chainId: BSC_CHAIN_ID }, { batchMaxCount: 1 });
+const url = $("rpcUrl").value.trim() || BSC_RPC;
+return new ethers.JsonRpcProvider(url, { name: "bnb", chainId: BSC_CHAIN_ID }, { batchMaxCount: 1 });
 }
 function getReadContract(address, abi) {
-  if (!ethers.isAddress(address)) throw new Error("Enter a valid contract address.");
-  return new ethers.Contract(address, abi, rpcProvider());
+if (!ethers.isAddress(address)) throw new Error("Enter a valid contract address.");
+return new ethers.Contract(address, abi, rpcProvider());
 }
 function getWriteContext() {
-  if (!activeAddress) throw new Error("Connect Safe, an injected wallet, or WalletConnect first.");
-  if (safeMode) {
-    if (!safeSdk) throw new Error("Safe Apps SDK is not initialized.");
-    if (Number(safeInfo.chainId) !== BSC_CHAIN_ID) throw new Error("Switch the Safe to BNB Smart Chain (chain ID 56).");
-    return { safe: true };
-  }
-  if (!signer) throw new Error("Wallet signer is unavailable. Reconnect your wallet.");
-  return { safe: false, signer };
+if (!activeAddress) throw new Error("Connect Safe, an injected wallet, or WalletConnect first.");
+if (safeMode) {
+if (!safeSdk) throw new Error("Safe Apps SDK is not initialized.");
+if (Number(safeInfo.chainId) !== BSC_CHAIN_ID) throw new Error("Switch the Safe to BNB Smart Chain (chain ID 56).");
+return { safe: true };
+}
+if (!signer) throw new Error("Wallet signer is unavailable. Reconnect your wallet.");
+return { safe: false, signer };
 }
 function ifaceFor(abi) { return new ethers.Interface(abi); }
 function txCall(address, abi, method, args) {
-  if (!ethers.isAddress(address)) throw new Error("Invalid destination contract address: " + address);
-  const iface = ifaceFor(abi);
-  return { to: ethers.getAddress(address), value: "0", data: iface.encodeFunctionData(method, args || []) };
+if (!ethers.isAddress(address)) throw new Error("Invalid destination contract address: " + address);
+const iface = ifaceFor(abi);
+return { to: ethers.getAddress(address), value: "0", data: iface.encodeFunctionData(method, args || []) };
 }
 async function submitCalls(calls, description) {
-  getWriteContext();
-  if (!Array.isArray(calls) || calls.length === 0) throw new Error("No transaction calls supplied.");
-  if (safeMode) {
-    const result = await safeSdk.txs.send({ txs: calls });
-    const hash = result && (result.safeTxHash || result.txHash);
-    logMsg((description || "Action") + " submitted to Safe for owner review" + (hash ? " (Safe tx: " + hash + ")" : "") + ". It is not executed until approved in Safe.");
-    return result;
-  }
-  for (let i = 0; i < calls.length; i++) {
-    const tx = await signer.sendTransaction({
-      to: calls[i].to,
-      value: BigInt(calls[i].value || "0"),
-      data: calls[i].data
-    });
-    logMsg("Transaction submitted: " + tx.hash);
-    const receipt = await tx.wait();
-    if (!receipt || receipt.status !== 1) throw new Error("Transaction " + (i + 1) + " failed.");
-  }
-  logMsg((description || "Action") + " confirmed on-chain.");
-  return true;
+getWriteContext();
+if (!Array.isArray(calls) || calls.length === 0) throw new Error("No transaction calls supplied.");
+if (safeMode) {
+const result = await safeSdk.txs.send({ txs: calls });
+const hash = result && (result.safeTxHash || result.txHash);
+logMsg((description || "Action") + " submitted to Safe for owner review" + (hash ? " (Safe tx: " + hash + ")" : "") + ". It is not executed until approved in Safe.");
+return result;
+}
+for (let i = 0; i < calls.length; i++) {
+const tx = await signer.sendTransaction({
+to: calls[i].to,
+value: BigInt(calls[i].value || "0"),
+data: calls[i].data
+});
+logMsg("Transaction submitted: " + tx.hash);
+const receipt = await tx.wait();
+if (!receipt || receipt.status !== 1) throw new Error("Transaction " + (i + 1) + " failed.");
+}
+logMsg((description || "Action") + " confirmed on-chain.");
+return true;
 }
 async function ensureBsc(eip1193) {
-  const id = await eip1193.request({ method: "eth_chainId" });
-  if (String(id).toLowerCase() === BSC_CHAIN_HEX) return;
-  try {
-    await eip1193.request({ method: "wallet_switchEthereumChain", params: [{ chainId: BSC_CHAIN_HEX }] });
-  } catch (err) {
-    if (err.code !== 4902) throw err;
-    await eip1193.request({ method: "wallet_addEthereumChain", params: [{
-      chainId: BSC_CHAIN_HEX,
-      chainName: "BNB Smart Chain",
-      nativeCurrency: { name: "BNB", symbol: "BNB", decimals: 18 },
-      rpcUrls: [BSC_RPC],
-      blockExplorerUrls: ["https://bscscan.com"]
-    }] });
-  }
+const id = await eip1193.request({ method: "eth_chainId" });
+if (String(id).toLowerCase() === BSC_CHAIN_HEX) return;
+try {
+await eip1193.request({ method: "wallet_switchEthereumChain", params: [{ chainId: BSC_CHAIN_HEX }] });
+} catch (err) {
+if (err.code !== 4902) throw err;
+await eip1193.request({ method: "wallet_addEthereumChain", params: [{
+chainId: BSC_CHAIN_HEX,
+chainName: "BNB Smart Chain",
+nativeCurrency: { name: "BNB", symbol: "BNB", decimals: 18 },
+rpcUrls: [BSC_RPC],
+blockExplorerUrls: ["https://bscscan.com"]
+}] });
+}
 }
 async function connectSafeApp() {
-  try {
-    const mod = await import("https://esm.sh/@safe-global/safe-apps-sdk@9.0.0");
-    const SafeAppsSDK = mod.default || mod.SafeAppsSDK;
-    if (!SafeAppsSDK) throw new Error("Safe Apps SDK failed to load.");
-    const sdk = new SafeAppsSDK();
-    const info = await sdk.safe.getInfo();
-    if (!info || !info.safeAddress || info.chainId == null) throw new Error("Safe context was not returned. Open this app from Safe → Apps.");
-    safeSdk = sdk;
-    safeInfo = info;
-    safeMode = true;
-    activeAddress = ethers.getAddress(info.safeAddress);
-    signer = null;
-    injectedProvider = null;
-    const chain = Number(info.chainId);
-    $("walletStatus").textContent = "Safe Multisig: " + activeAddress + (chain === BSC_CHAIN_ID ? " · BSC" : " · Wrong chain " + chain);
-    logMsg("Safe custom app detected: " + activeAddress);
-    if (chain !== BSC_CHAIN_ID) logMsg("Switch the Safe network to BNB Smart Chain (56) in the Safe interface.");
-    else logMsg("Safe is ready. Write actions create Safe transaction proposals for owner approval.");
-    refreshStats();
-  } catch (e) {
-    logMsg("Safe detection/connection error: " + (e.shortMessage || e.message));
-  }
+try {
+const mod = await import("https://esm.sh/@safe-global/safe-apps-sdk@9.0.0");
+const SafeAppsSDK = mod.default || mod.SafeAppsSDK;
+if (!SafeAppsSDK) throw new Error("Safe Apps SDK failed to load.");
+const sdk = new SafeAppsSDK();
+const info = await sdk.safe.getInfo();
+if (!info || !info.safeAddress || info.chainId == null) throw new Error("Safe context was not returned. Open this app from Safe → Apps.");
+safeSdk = sdk;
+safeInfo = info;
+safeMode = true;
+activeAddress = ethers.getAddress(info.safeAddress);
+signer = null;
+injectedProvider = null;
+const chain = Number(info.chainId);
+$("walletStatus").textContent = "Safe Multisig: " + activeAddress + (chain === BSC_CHAIN_ID ? " · BSC" : " · Wrong chain " + chain);
+logMsg("Safe custom app detected: " + activeAddress);
+if (chain !== BSC_CHAIN_ID) logMsg("Switch the Safe network to BNB Smart Chain (56) in the Safe interface.");
+else logMsg("Safe is ready. Write actions create Safe transaction proposals for owner approval.");
+refreshStats();
+} catch (e) {
+logMsg("Safe detection/connection error: " + (e.shortMessage || e.message));
+}
 }
 async function connectInjected() {
-  try {
-    if (safeMode) { logMsg("Safe is already the active wallet. Review Safe proposals in the Safe interface."); return; }
-    const eth = window.ethereum;
-    if (!eth) throw new Error("No injected wallet detected. Open inside Safe or use WalletConnect.");
-    const providers = Array.isArray(eth.providers) ? eth.providers : [eth];
-    const chosen = providers.find(p => p.isMetaMask) || providers[0];
-    await chosen.request({ method: "eth_requestAccounts" });
-    await ensureBsc(chosen);
-    const bp = new ethers.BrowserProvider(chosen, "any");
-    signer = await bp.getSigner();
-    activeAddress = await signer.getAddress();
-    injectedProvider = chosen;
-    safeMode = false;
-    safeSdk = null;
-    safeInfo = null;
-    $("walletStatus").textContent = "Connected: " + activeAddress;
-    logMsg("Injected wallet connected on BNB Smart Chain (56).");
-    bindWalletEvents(chosen);
-    refreshStats();
-  } catch (e) { logMsg("Wallet connection error: " + (e.shortMessage || e.message)); }
+try {
+if (safeMode) { logMsg("Safe is already the active wallet. Review Safe proposals in the Safe interface."); return; }
+const eth = window.ethereum;
+if (!eth) return alert("No injected wallet found. Open in MetaMask/Rabby or inside Safe{Wallet}.");
+const providers = Array.isArray(eth.providers) ? eth.providers : [eth];
+const chosen = providers.find(p => p.isMetaMask) || providers[0];
+await chosen.request({ method: "eth_requestAccounts" });
+await setConnectedProvider(chosen, chosen.isMetaMask ? "MetaMask" : "Injected wallet");
+} catch (e) {
+log("Wallet connection error: " + (e.shortMessage || e.message), "#f87171");
+}
 }
 async function connectWalletConnect() {
-  try {
-    if (safeMode) { logMsg("Safe is already active; WalletConnect is not required inside Safe."); return; }
-    const projectId = $("wcProjectId").value.trim();
-    if (!projectId) throw new Error("Enter a WalletConnect Project ID.");
-    const mod = await import("https://esm.sh/@walletconnect/ethereum-provider@2.17.0");
-    const EthereumProvider = mod.EthereumProvider || mod.default;
-    wcProviderInstance = await EthereumProvider.init({
-      projectId,
-      chains: [BSC_CHAIN_ID],
-      optionalChains: [BSC_CHAIN_ID],
-      showQrModal: true,
-      rpcMap: { [BSC_CHAIN_ID]: BSC_RPC }
-    });
-    await wcProviderInstance.connect();
-    await ensureBsc(wcProviderInstance);
-    const bp = new ethers.BrowserProvider(wcProviderInstance, "any");
-    signer = await bp.getSigner();
-    activeAddress = await signer.getAddress();
-    injectedProvider = wcProviderInstance;
-    safeMode = false;
-    $("walletStatus").textContent = "Connected (WalletConnect): " + activeAddress;
-    logMsg("WalletConnect connected on BNB Smart Chain (56).");
-    bindWalletEvents(wcProviderInstance);
-    refreshStats();
-  } catch (e) { logMsg("WalletConnect error: " + (e.shortMessage || e.message)); }
+try {
+if (safeMode) { logMsg("Safe is already active; WalletConnect is not required inside Safe."); return; }
+const projectId = $("wcProjectId").value.trim();
+if (!projectId) throw new Error("Enter a WalletConnect Project ID.");
+const mod = await import("https://esm.sh/@walletconnect/ethereum-provider@2.17.0");
+const EthereumProvider = mod.EthereumProvider || mod.default;
+wcProviderInstance = await EthereumProvider.init({
+projectId,
+chains: [BSC_CHAIN_ID],
+optionalChains: [BSC_CHAIN_ID],
+showQrModal: true,
+rpcMap: { [BSC_CHAIN_ID]: BSC_RPC }
+});
+await wcProviderInstance.connect();
+await ensureBsc(wcProviderInstance);
+const bp = new ethers.BrowserProvider(wcProviderInstance, "any");
+signer = await bp.getSigner();
+activeAddress = await signer.getAddress();
+injectedProvider = wcProviderInstance;
+safeMode = false;
+$("walletStatus").textContent = "Connected (WalletConnect): " + activeAddress;
+logMsg("WalletConnect connected on BNB Smart Chain (56).");
+bindWalletEvents(wcProviderInstance);
+refreshStats();
+} catch (e) { logMsg("WalletConnect error: " + (e.shortMessage || e.message)); }
 }
 function bindWalletEvents(provider) {
-  if (!provider || !provider.on) return;
-  provider.on("accountsChanged", async accounts => {
-    if (!accounts || !accounts.length) {
-      signer = null; activeAddress = null; $("walletStatus").textContent = "Not connected";
-    } else {
-      const bp = new ethers.BrowserProvider(provider, "any");
-      signer = await bp.getSigner(); activeAddress = await signer.getAddress();
-      $("walletStatus").textContent = "Connected: " + activeAddress;
-    }
-    refreshStats();
-  });
-  provider.on("chainChanged", async chainId => {
-    if (String(chainId).toLowerCase() !== BSC_CHAIN_HEX) {
-      signer = null;
-      $("walletStatus").textContent = "Wrong network — switch to BSC (56)";
-      logMsg("Wallet network changed. Switch back to BNB Smart Chain (56).");
-    } else {
-      const bp = new ethers.BrowserProvider(provider, "any");
-      signer = await bp.getSigner(); activeAddress = await signer.getAddress();
-      $("walletStatus").textContent = "Connected: " + activeAddress;
-    }
-    refreshStats();
-  });
+if (!provider || !provider.on) return;
+provider.on("accountsChanged", async accounts => {
+if (!accounts || !accounts.length) {
+signer = null; activeAddress = null; $("walletStatus").textContent = "Not connected";
+} else {
+const bp = new ethers.BrowserProvider(provider, "any");
+signer = await bp.getSigner(); activeAddress = await signer.getAddress();
+$("walletStatus").textContent = "Connected: " + activeAddress;
+}
+refreshStats();
+});
+provider.on("chainChanged", async chainId => {
+if (String(chainId).toLowerCase() !== BSC_CHAIN_HEX) {
+signer = null;
+$("walletStatus").textContent = "Wrong network — switch to BSC (56)";
+logMsg("Wallet network changed. Switch back to BNB Smart Chain (56).");
+} else {
+const bp = new ethers.BrowserProvider(provider, "any");
+signer = await bp.getSigner(); activeAddress = await signer.getAddress();
+$("walletStatus").textContent = "Connected: " + activeAddress;
+}
+refreshStats();
+});
 }
 
 async function refreshStats() {
-  try {
-    const v19 = getReadContract($("v19Addr").value.trim(), V19_ABI);
-    const [availY, mult, pool, seed, activeCol, bFee, fCut, liqPen] = await Promise.all([
-      v19.availableInrpYield(), v19.mode1SkewMultiplierBps(), v19.totalPoolLiquidityINRP(),
-      v19.adminSeedReserveINRP(), v19.totalActiveCollateralINRP(), v19.accruedBorrowFeesINRP(),
-      v19.accruedFundingCutINRP(), v19.accruedLiquidationPenaltiesINRP()
-    ]);
-    $("stPoolLiq").textContent = ethers.formatUnits(pool, 6);
-    $("stAdminSeed").textContent = ethers.formatUnits(seed, 6);
-    $("stAvailYield").textContent = ethers.formatUnits(availY, 6);
-    $("stMaxSkewCap").textContent = ethers.formatUnits((availY * mult) / 10000n, 6);
-    $("stActiveCol").textContent = ethers.formatUnits(activeCol, 6);
-    $("stAccruedBreakdown").textContent = [bFee, fCut, liqPen].map(v => ethers.formatUnits(v, 6)).join(" / ");
-    logMsg("Protocol and fee-reserve analytics refreshed.");
-  } catch (e) { logMsg("Analytics error: " + (e.shortMessage || e.message)); }
+try {
+const v19 = getReadContract($("v19Addr").value.trim(), V19_ABI);
+const [availY, mult, pool, seed, activeCol, bFee, fCut, liqPen] = await Promise.all([
+v19.availableInrpYield(), v19.mode1SkewMultiplierBps(), v19.totalPoolLiquidityINRP(),
+v19.adminSeedReserveINRP(), v19.totalActiveCollateralINRP(), v19.accruedBorrowFeesINRP(),
+v19.accruedFundingCutINRP(), v19.accruedLiquidationPenaltiesINRP()
+]);
+$("stPoolLiq").textContent = ethers.formatUnits(pool, 6);
+$("stAdminSeed").textContent = ethers.formatUnits(seed, 6);
+$("stAvailYield").textContent = ethers.formatUnits(availY, 6);
+$("stMaxSkewCap").textContent = ethers.formatUnits((availY * mult) / 10000n, 6);
+$("stActiveCol").textContent = ethers.formatUnits(activeCol, 6);
+$("stAccruedBreakdown").textContent = [bFee, fCut, liqPen].map(v => ethers.formatUnits(v, 6)).join(" / ");
+logMsg("Protocol and fee-reserve analytics refreshed.");
+} catch (e) { logMsg("Analytics error: " + (e.shortMessage || e.message)); }
 }
 async function runAction(label, calls) {
-  try { await submitCalls(calls, label); refreshStats(); }
-  catch (e) { logMsg(label + " error: " + (e.shortMessage || e.message)); }
+try { await submitCalls(calls, label); refreshStats(); }
+catch (e) { logMsg(label + " error: " + (e.shortMessage || e.message)); }
 }
 async function seedAction(isDeposit) {
-  try {
-    getWriteContext();
-    const v19 = $("v19Addr").value.trim(), inrp = $("inrpAddr").value.trim();
-    const amt = ethers.parseUnits($("seedAmt").value.trim(), 6);
-    const calls = [];
-    if (isDeposit) calls.push(txCall(inrp, ERC20_ABI, "approve", [v19, amt]));
-    calls.push(txCall(v19, V19_ABI, isDeposit ? "depositFeeReserveSeed" : "withdrawFeeReserveSeed", [amt]));
-    await runAction(isDeposit ? "Admin seed deposit" : "Admin seed withdrawal", calls);
-  } catch (e) { logMsg("Seed action error: " + (e.shortMessage || e.message)); }
+try {
+getWriteContext();
+const v19 = $("v19Addr").value.trim(), inrp = $("inrpAddr").value.trim();
+const amt = ethers.parseUnits($("seedAmt").value.trim(), 6);
+const calls = [];
+if (isDeposit) calls.push(txCall(inrp, ERC20_ABI, "approve", [v19, amt]));
+calls.push(txCall(v19, V19_ABI, isDeposit ? "depositFeeReserveSeed" : "withdrawFeeReserveSeed", [amt]));
+await runAction(isDeposit ? "Admin seed deposit" : "Admin seed withdrawal", calls);
+} catch (e) { logMsg("Seed action error: " + (e.shortMessage || e.message)); }
 }
 async function settleInrpYield() {
-  try {
-    const v19 = $("v19Addr").value.trim();
-    await runAction("INRP yield settlement", [txCall(v19, V19_ABI, "settleAccruedInrpYield", [
-      ethers.parseUnits($("yieldAmt").value.trim(), 6), Number($("yieldDest").value)
-    ])]);
-  } catch (e) { logMsg("Yield settlement error: " + (e.shortMessage || e.message)); }
+try {
+const v19 = $("v19Addr").value.trim();
+await runAction("INRP yield settlement", [txCall(v19, V19_ABI, "settleAccruedInrpYield", [
+ethers.parseUnits($("yieldAmt").value.trim(), 6), Number($("yieldDest").value)
+])]);
+} catch (e) { logMsg("Yield settlement error: " + (e.shortMessage || e.message)); }
 }
 async function wireUsdtPoolFeed() {
-  await runAction("Wire INRP/USDT pool feed", [txCall($("oracleAddr").value.trim(), ORACLE_ABI, "setInrpPoolFeed", [
-    $("poolTicker").value.trim(), $("usdtPoolAddr").value.trim()
-  ])]);
+await runAction("Wire INRP/USDT pool feed", [txCall($("oracleAddr").value.trim(), ORACLE_ABI, "setInrpPoolFeed", [
+$("poolTicker").value.trim(), $("usdtPoolAddr").value.trim()
+])]);
 }
 async function batchRegisterOracleFeeds() {
-  try {
-    const list = JSON.parse($("oracleBatchJson").value);
-    if (!Array.isArray(list) || !list.length) throw new Error("JSON must be a non-empty array.");
-    await runAction("Batch oracle feed registration", [txCall($("oracleAddr").value.trim(), ORACLE_ABI, "setFeedsBatch", [
-      list.map(i => String(i.ticker)), list.map(i => ethers.getAddress(i.feed))
-    ])]);
-  } catch (e) { logMsg("Oracle batch error: " + (e.shortMessage || e.message)); }
+try {
+const list = JSON.parse($("oracleBatchJson").value);
+if (!Array.isArray(list) || !list.length) throw new Error("JSON must be a non-empty array.");
+await runAction("Batch oracle feed registration", [txCall($("oracleAddr").value.trim(), ORACLE_ABI, "setFeedsBatch", [
+list.map(i => String(i.ticker)), list.map(i => ethers.getAddress(i.feed))
+])]);
+} catch (e) { logMsg("Oracle batch error: " + (e.shortMessage || e.message)); }
 }
 async function batchRegisterV19Base() {
-  try {
-    const list = JSON.parse($("v19BaseBatchJson").value);
-    if (!Array.isArray(list) || !list.length) throw new Error("JSON must be a non-empty array.");
-    await runAction("Batch V19 base asset registration", [txCall($("v19Addr").value.trim(), V19_ABI, "registerInrpBasePairsBatch", [
-      list.map(i => ethers.keccak256(ethers.toUtf8Bytes(i.ticker))),
-      list.map(i => Boolean(i.useOracle)),
-      list.map(i => BigInt(i.fixedPrice || "0")),
-      11574074074, Number($("assetMode").value)
-    ])]);
-  } catch (e) { logMsg("Base asset batch error: " + (e.shortMessage || e.message)); }
+try {
+const list = JSON.parse($("v19BaseBatchJson").value);
+if (!Array.isArray(list) || !list.length) throw new Error("JSON must be a non-empty array.");
+await runAction("Batch V19 base asset registration", [txCall($("v19Addr").value.trim(), V19_ABI, "registerInrpBasePairsBatch", [
+list.map(i => ethers.keccak256(ethers.toUtf8Bytes(i.ticker))),
+list.map(i => Boolean(i.useOracle)),
+list.map(i => BigInt(i.fixedPrice || "0")),
+11574074074, Number($("assetMode").value)
+])]);
+} catch (e) { logMsg("Base asset batch error: " + (e.shortMessage || e.message)); }
 }
 async function batchCreateV19Cross() {
-  try {
-    const list = JSON.parse($("v19CrossBatchJson").value);
-    if (!Array.isArray(list) || !list.length) throw new Error("JSON must be a non-empty array.");
-    await runAction("Batch V19 cross-pair creation", [txCall($("v19Addr").value.trim(), V19_ABI, "createDerivedCrossPairsBatch", [
-      list.map(i => ethers.keccak256(ethers.toUtf8Bytes(i.cross))),
-      list.map(i => ethers.keccak256(ethers.toUtf8Bytes(i.base))),
-      list.map(i => ethers.keccak256(ethers.toUtf8Bytes(i.quote))),
-      11574074074, Number($("assetMode").value)
-    ])]);
-  } catch (e) { logMsg("Cross-pair batch error: " + (e.shortMessage || e.message)); }
+try {
+const list = JSON.parse($("v19CrossBatchJson").value);
+if (!Array.isArray(list) || !list.length) throw new Error("JSON must be a non-empty array.");
+await runAction("Batch V19 cross-pair creation", [txCall($("v19Addr").value.trim(), V19_ABI, "createDerivedCrossPairsBatch", [
+list.map(i => ethers.keccak256(ethers.toUtf8Bytes(i.cross))),
+list.map(i => ethers.keccak256(ethers.toUtf8Bytes(i.base))),
+list.map(i => ethers.keccak256(ethers.toUtf8Bytes(i.quote))),
+11574074074, Number($("assetMode").value)
+])]);
+} catch (e) { logMsg("Cross-pair batch error: " + (e.shortMessage || e.message)); }
 }
 async function updateProtocolParams() {
-  const v = $("v19Addr").value.trim();
-  await runAction("Protocol parameter update", [txCall(v, V19_ABI, "setProtocolParams", [
-    ...["pLev","pMaint","pMtm","pSkew1","pSpread","pLpBorrow","pBorrowHr","pFundCut","pSkewMult"].map(id => BigInt($(id).value.trim()))
-  ])]);
+const v = $("v19Addr").value.trim();
+await runAction("Protocol parameter update", [txCall(v, V19_ABI, "setProtocolParams", [
+...["pLev","pMaint","pMtm","pSkew1","pSpread","pLpBorrow","pBorrowHr","pFundCut","pSkewMult"].map(id => BigInt($(id).value.trim()))
+])]);
 }
 async function updateFeeRates() {
-  const v = $("v19Addr").value.trim();
-  await runAction("V19 fee-rate update", [txCall(v, V19_ABI, "setFeeRates", [
-    ethers.parseUnits($("fCreate").value.trim(), 6),
-    ...["fOpen","fClose","fMint","fBurn","fBuy","fSell"].map(id => BigInt($(id).value.trim())),
-    0
-  ])]);
+const v = $("v19Addr").value.trim();
+await runAction("V19 fee-rate update", [txCall(v, V19_ABI, "setFeeRates", [
+ethers.parseUnits($("fCreate").value.trim(), 6),
+...["fOpen","fClose","fMint","fBurn","fBuy","fSell"].map(id => BigInt($(id).value.trim())),
+0
+])]);
 }
 async function updateTakeProfit() {
-  await runAction("Take-profit configuration", [txCall($("v19Addr").value.trim(), V19_ABI, "setTakeProfitConfig", [
-    $("tpEnabled").value === "true", BigInt($("tpCapBps").value.trim())
-  ])]);
+await runAction("Take-profit configuration", [txCall($("v19Addr").value.trim(), V19_ABI, "setTakeProfitConfig", [
+$("tpEnabled").value === "true", BigInt($("tpCapBps").value.trim())
+])]);
 }
 async function updateVaultShares() {
-  await runAction("Fee Vault share update", [txCall($("vaultAddr").value.trim(), VAULT_ABI, "setFeeShares", [
-    BigInt($("vLpBps").value.trim()), BigInt($("vTreasBps").value.trim()), BigInt($("vInsBps").value.trim())
-  ])]);
+await runAction("Fee Vault share update", [txCall($("vaultAddr").value.trim(), VAULT_ABI, "setFeeShares", [
+BigInt($("vLpBps").value.trim()), BigInt($("vTreasBps").value.trim()), BigInt($("vInsBps").value.trim())
+])]);
 }
 async function withdrawVaultFees() {
-  await runAction("Withdraw accumulated Vault fees", [txCall($("vaultAddr").value.trim(), VAULT_ABI, "withdrawAccumulatedFeesUSDT", [])]);
+await runAction("Withdraw accumulated Vault fees", [txCall($("vaultAddr").value.trim(), VAULT_ABI, "withdrawAccumulatedFeesUSDT", [])]);
 }
 async function setUserBlacklist(state) {
-  await runAction("User blacklist update", [txCall($("v19Addr").value.trim(), V19_ABI, "setBlacklist", [
-    ethers.getAddress($("blkAddr").value.trim()), Boolean(state)
-  ])]);
+await runAction("User blacklist update", [txCall($("v19Addr").value.trim(), V19_ABI, "setBlacklist", [
+ethers.getAddress($("blkAddr").value.trim()), Boolean(state)
+])]);
 }
 async function setProtocolPause(state) {
-  await runAction(state ? "Pause protocol" : "Unpause protocol", [txCall($("v19Addr").value.trim(), V19_ABI, "setPaused", [Boolean(state)])]);
+await runAction(state ? "Pause protocol" : "Unpause protocol", [txCall($("v19Addr").value.trim(), V19_ABI, "setPaused", [Boolean(state)])]);
 }
 
 /* Public keeper:
-   - Uses the connected EOA/WalletConnect signer to execute permissionless calls.
-   - Deliberately refuses Safe mode: Safe owners must review each proposal, so a
-     10-second unattended loop would create repeated proposals and is unsafe.
+- Uses the connected EOA/WalletConnect signer to execute permissionless calls.
+- Deliberately refuses Safe mode: Safe owners must review each proposal, so a
+10-second unattended loop would create repeated proposals and is unsafe.
 */
 async function startKeeper() {
-  try {
-    if (safeMode) throw new Error("Keeper automation is disabled in Safe mode. Connect a dedicated public keeper wallet; Safe is for reviewed admin proposals.");
-    getWriteContext();
-    if (keeperTimer) return;
-    $("startKeeperBtn").disabled = true;
-    $("stopKeeperBtn").disabled = false;
-    logMsg("Keeper started. It will scan every 10 seconds using the connected wallet.");
-    keeperTimer = setInterval(runKeeperCycle, 10000);
-    await runKeeperCycle();
-  } catch (e) {
-    $("startKeeperBtn").disabled = false;
-    $("stopKeeperBtn").disabled = true;
-    logMsg("Keeper start error: " + (e.shortMessage || e.message));
-  }
+try {
+if (safeMode) throw new Error("Keeper automation is disabled in Safe mode. Connect a dedicated public keeper wallet; Safe is for reviewed admin proposals.");
+getWriteContext();
+if (keeperTimer) return;
+$("startKeeperBtn").disabled = true;
+$("stopKeeperBtn").disabled = false;
+logMsg("Keeper started. It will scan every 10 seconds using the connected wallet.");
+keeperTimer = setInterval(runKeeperCycle, 10000);
+await runKeeperCycle();
+} catch (e) {
+$("startKeeperBtn").disabled = false;
+$("stopKeeperBtn").disabled = true;
+logMsg("Keeper start error: " + (e.shortMessage || e.message));
+}
 }
 async function runKeeperCycle() {
-  if (keeperBusy || safeMode || !signer) return;
-  keeperBusy = true;
-  try {
-    const provider = rpcProvider();
-    const v19Read = new ethers.Contract($("v19Addr").value.trim(), V19_ABI, provider);
-    const v19Write = new ethers.Contract($("v19Addr").value.trim(), V19_ABI, signer);
-    const [nextId, maintBps, tpOn, tpCapBps, abandonSec, bpsDiv] = await Promise.all([
-      v19Read.nextMarketId(), v19Read.maintenanceMarginBps(), v19Read.takeProfitEnabled(),
-      v19Read.takeProfitCapBps(), v19Read.ABANDON_BURN_PERIOD(), v19Read.BPS_DIVISOR()
-    ]);
-    const nowSec = Math.floor(Date.now() / 1000);
-    for (let id = 1; id < Number(nextId); id++) {
-      const m = await v19Read.getMarketInfo(id);
-      if (!m.isActive) continue;
-      const [nav, curPx] = await Promise.all([v19Read.getMarketNAV(id), v19Read.getEffectiveAssetPrice(m.assetId)]);
-      const token = new ethers.Contract(m.marketToken, ERC20_ABI, provider);
-      const logs = await token.queryFilter(token.filters.Transfer(), -50000);
-      const holders = new Set(logs.map(x => x.args.to).filter(a => a !== ethers.ZeroAddress));
-      if (nav === 0n && Number(m.zeroValueSince) > 0 && nowSec >= Number(m.zeroValueSince) + Number(abandonSec)) {
-        for (const holder of holders) {
-          if ((await token.balanceOf(holder)) > 0n) {
-            logMsg("[BURN] Candidate holder " + holder + " on market #" + id);
-            await (await v19Write.burnAbandonedZeroValueHolder(id, holder)).wait();
-          }
-        }
-        continue;
-      }
-      if (tpOn && tpCapBps > 0n && nav > 0n) {
-        for (const holder of holders) {
-          if ((await token.balanceOf(holder)) === 0n) continue;
-          const entry = await v19Read.userEntryPrice(id, holder);
-          if (entry === 0n) continue;
-          const hit = m.isLong
-            ? curPx >= (entry * (bpsDiv + tpCapBps)) / bpsDiv
-            : curPx <= (entry * (bpsDiv - tpCapBps)) / bpsDiv;
-          if (hit) {
-            logMsg("[AUTO-TP] Candidate holder " + holder + " on market #" + id);
-            await (await v19Write.autoRedeemUserAtTakeProfit(id, holder)).wait();
-          }
-        }
-      }
-      if (m.positionSizeINRP === 0n || m.entryPrice === 0n) continue;
-      const profitable = m.isLong ? curPx > m.entryPrice : m.entryPrice > curPx;
-      const diff = curPx > m.entryPrice ? curPx - m.entryPrice : m.entryPrice - curPx;
-      const delta = (m.positionSizeINRP * diff) / m.entryPrice;
-      const collateral = profitable ? m.totalCollateralINRP + delta :
-        (delta >= m.totalCollateralINRP ? 0n : m.totalCollateralINRP - delta);
-      if (collateral <= (m.positionSizeINRP * maintBps) / bpsDiv) {
-        logMsg("[LIQUIDATE] Candidate market #" + id);
-        await (await v19Write.liquidateMarket(id)).wait();
-      }
-    }
-  } catch (e) { logMsg("[Keeper] " + (e.shortMessage || e.message)); }
-  finally { keeperBusy = false; }
+if (keeperBusy || safeMode || !signer) return;
+keeperBusy = true;
+try {
+const provider = rpcProvider();
+const v19Read = new ethers.Contract($("v19Addr").value.trim(), V19_ABI, provider);
+const v19Write = new ethers.Contract($("v19Addr").value.trim(), V19_ABI, signer);
+const [nextId, maintBps, tpOn, tpCapBps, abandonSec, bpsDiv] = await Promise.all([
+v19Read.nextMarketId(), v19Read.maintenanceMarginBps(), v19Read.takeProfitEnabled(),
+v19Read.takeProfitCapBps(), v19Read.ABANDON_BURN_PERIOD(), v19Read.BPS_DIVISOR()
+]);
+const nowSec = Math.floor(Date.now() / 1000);
+for (let id = 1; id < Number(nextId); id++) {
+const m = await v19Read.getMarketInfo(id);
+if (!m.isActive) continue;
+const [nav, curPx] = await Promise.all([v19Read.getMarketNAV(id), v19Read.getEffectiveAssetPrice(m.assetId)]);
+const token = new ethers.Contract(m.marketToken, ERC20_ABI, provider);
+const logs = await token.queryFilter(token.filters.Transfer(), -50000);
+const holders = new Set(logs.map(x => x.args.to).filter(a => a !== ethers.ZeroAddress));
+if (nav === 0n && Number(m.zeroValueSince) > 0 && nowSec >= Number(m.zeroValueSince) + Number(abandonSec)) {
+for (const holder of holders) {
+if ((await token.balanceOf(holder)) > 0n) {
+logMsg("[BURN] Candidate holder " + holder + " on market #" + id);
+await (await v19Write.burnAbandonedZeroValueHolder(id, holder)).wait();
+}
+}
+continue;
+}
+if (tpOn && tpCapBps > 0n && nav > 0n) {
+for (const holder of holders) {
+if ((await token.balanceOf(holder)) === 0n) continue;
+const entry = await v19Read.userEntryPrice(id, holder);
+if (entry === 0n) continue;
+const hit = m.isLong
+? curPx >= (entry * (bpsDiv + tpCapBps)) / bpsDiv
+: curPx <= (entry * (bpsDiv - tpCapBps)) / bpsDiv;
+if (hit) {
+logMsg("[AUTO-TP] Candidate holder " + holder + " on market #" + id);
+await (await v19Write.autoRedeemUserAtTakeProfit(id, holder)).wait();
+}
+}
+}
+if (m.positionSizeINRP === 0n || m.entryPrice === 0n) continue;
+const profitable = m.isLong ? curPx > m.entryPrice : m.entryPrice > curPx;
+const diff = curPx > m.entryPrice ? curPx - m.entryPrice : m.entryPrice - curPx;
+const delta = (m.positionSizeINRP * diff) / m.entryPrice;
+const collateral = profitable ? m.totalCollateralINRP + delta :
+(delta >= m.totalCollateralINRP ? 0n : m.totalCollateralINRP - delta);
+if (collateral <= (m.positionSizeINRP * maintBps) / bpsDiv) {
+logMsg("[LIQUIDATE] Candidate market #" + id);
+await (await v19Write.liquidateMarket(id)).wait();
+}
+}
+} catch (e) { logMsg("[Keeper] " + (e.shortMessage || e.message)); }
+finally { keeperBusy = false; }
 }
 function stopKeeper() {
-  if (keeperTimer) clearInterval(keeperTimer);
-  keeperTimer = null;
-  $("startKeeperBtn").disabled = false;
-  $("stopKeeperBtn").disabled = true;
-  logMsg("Keeper stopped.");
+if (keeperTimer) clearInterval(keeperTimer);
+keeperTimer = null;
+$("startKeeperBtn").disabled = false;
+$("stopKeeperBtn").disabled = true;
+logMsg("Keeper stopped.");
 }
 
 // Auto-detect Safe Apps context when loaded inside Safe's iframe.
 window.addEventListener("load", () => {
-  $("wcProjectId").value = $("wcProjectId").value || WC_PROJECT_DEFAULT;
-  setTimeout(() => {
-    connectSafeApp().then(() => {
-      if (!safeMode) logMsg("Safe context not detected. Connect an injected wallet or WalletConnect if using a regular browser.");
-    });
-  }, 250);
+$("wcProjectId").value = $("wcProjectId").value || WC_PROJECT_DEFAULT;
+setTimeout(() => {
+connectSafeApp().then(() => {
+if (!safeMode) logMsg("Safe context not detected. Connect an injected wallet or WalletConnect if using a regular browser.");
+});
+}, 250);
 });
 </script>
-  </body>
+<div style="display:flex; align-items:center; gap:12px;">
+<svg xmlns="http://w3.org" width="44" height="44" viewBox="0 0 512 512" style="flex-shrink:0;">
+<circle cx="256" cy="256" r="240" fill="#007982" stroke="#38bdf8" stroke-width="10" />
+<path d="M126 132 H312 C394 132, 430 180, 430 238 C430 298, 390 344, 308 344 H228 L330 462 C280 458, 240 434, 212 392 L134 282 H292 C332 282, 352 262, 352 238 C352 214, 332 194, 292 194 H166 Z" fill="#ffffff" />
+<path d="M368 116 L422 116 L422 170 M364 174 L418 120" fill="none" stroke="#ffffff" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
+<text x="334" y="460" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="76" fill="#ffffff">P</text>
+</svg>
+<div>
+<div style="font-weight:800; font-size:20px; color:#ffffff; letter-spacing:-0.01em;">
+INRprime <span style="color:#14b8a6;">PERP DEX</span>
+</div>
+<div style="font-size:11px; letter-spacing:1.8px; color:#94a3b8; font-weight:700;">
+NEXT-GEN INRP PERPETUALS · TRADE LEVERAGE LIKE A TOKEN . LEVERAGE UPTO 100X . REAL USDT YIELD . SETTLE IN INRP . EARN IN USDT
+</div>
+</div>
+</div>
+</body>
 </html>
+
