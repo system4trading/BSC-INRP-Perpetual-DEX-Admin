@@ -18,27 +18,9 @@ button.amber { background: #f59e0b; color: #451a03; }
 #log { background: #020617; padding: 12px; border-radius: 8px; height: 210px; overflow-y: auto; font-family: monospace; font-size: 12px; border: 1px solid #334155; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+
 </head>
 <body>
-<div style="display:flex; align-items:center; gap:12px;">
-<svg xmlns="http://w3.org" width="44" height="44" viewBox="0 0 512 512" style="flex-shrink:0;">
-<circle cx="256" cy="256" r="240" fill="#007982" stroke="#38bdf8" stroke-width="10" />
-<path d="M126 132 H312 C394 132, 430 180, 430 238 C430 298, 390 344, 308 344 H228 L330 462 C280 458, 240 434, 212 392 L134 282 H292 C332 282, 352 262, 352 238 C352 214, 332 194, 292 194 H166 Z" fill="#ffffff" />
-<path d="M368 116 L422 116 L422 170 M364 174 L418 120" fill="none" stroke="#ffffff" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
-<text x="334" y="460" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="76" fill="#ffffff">P</text>
-</svg>
-<div>
-<div style="font-weight:800; font-size:20px; color:#ffffff; letter-spacing:-0.01em;">
-INRprime <span style="color:##0b1120;">PERP DEX</span>
-</div>
-<div style="font-size:11px; letter-spacing:1.8px; color:#94a3b8; font-weight:700;">
-NEXT-GEN INRP PERPETUALS
-</div>
-</div>                                                    
-</div>
-<div style="font-weight:800; font-size:20px; color:#0f172a; letter-spacing:-0.01em;">
-INRprime <span style="color:#0f172a;">PERP DEX</span>
-</div>
 <div class="card">
 <h2>1. Wallet & Contract Connection (BNB Smart Chain Mainnet · Safe Apps + Admin + Keeper)</h2>
 <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
@@ -278,6 +260,7 @@ const VAULT_ABI = [
 const ERC20_ABI = [
 "function approve(address,uint256) returns (bool)",
 "function balanceOf(address) view returns (uint256)",
+"function allowance(address,address) view returns (uint256)",
 "event Transfer(address indexed from, address indexed to, uint256 value)"
 ];
 
@@ -380,14 +363,23 @@ async function connectInjected() {
 try {
 if (safeMode) { logMsg("Safe is already the active wallet. Review Safe proposals in the Safe interface."); return; }
 const eth = window.ethereum;
-if (!eth) return alert("No injected wallet found. Open in MetaMask/Rabby or inside Safe{Wallet}.");
+if (!eth) throw new Error("No injected wallet detected. Open inside Safe or use WalletConnect.");
 const providers = Array.isArray(eth.providers) ? eth.providers : [eth];
 const chosen = providers.find(p => p.isMetaMask) || providers[0];
 await chosen.request({ method: "eth_requestAccounts" });
-await setConnectedProvider(chosen, chosen.isMetaMask ? "MetaMask" : "Injected wallet");
-} catch (e) {
-log("Wallet connection error: " + (e.shortMessage || e.message), "#f87171");
-}
+await ensureBsc(chosen);
+const bp = new ethers.BrowserProvider(chosen, "any");
+signer = await bp.getSigner();
+activeAddress = await signer.getAddress();
+injectedProvider = chosen;
+safeMode = false;
+safeSdk = null;
+safeInfo = null;
+$("walletStatus").textContent = "Connected: " + activeAddress;
+logMsg("Injected wallet connected on BNB Smart Chain (56).");
+bindWalletEvents(chosen);
+refreshStats();
+} catch (e) { logMsg("Wallet connection error: " + (e.shortMessage || e.message)); }
 }
 async function connectWalletConnect() {
 try {
@@ -466,13 +458,46 @@ catch (e) { logMsg(label + " error: " + (e.shortMessage || e.message)); }
 async function seedAction(isDeposit) {
 try {
 getWriteContext();
-const v19 = $("v19Addr").value.trim(), inrp = $("inrpAddr").value.trim();
-const amt = ethers.parseUnits($("seedAmt").value.trim(), 6);
-const calls = [];
-if (isDeposit) calls.push(txCall(inrp, ERC20_ABI, "approve", [v19, amt]));
-calls.push(txCall(v19, V19_ABI, isDeposit ? "depositFeeReserveSeed" : "withdrawFeeReserveSeed", [amt]));
-await runAction(isDeposit ? "Admin seed deposit" : "Admin seed withdrawal", calls);
-} catch (e) { logMsg("Seed action error: " + (e.shortMessage || e.message)); }
+const v19Addr = $("v19Addr").value.trim();
+const inrpAddr = $("inrpAddr").value.trim();
+if (!ethers.isAddress(v19Addr) || !ethers.isAddress(inrpAddr)) throw new Error("Enter valid V19 and INRP token addresses.");
+const rawAmount = $("seedAmt").value.trim();
+if (!rawAmount || !Number.isFinite(Number(rawAmount)) || Number(rawAmount) <= 0) throw new Error("Enter a seed amount greater than zero INRP.");
+const amt = ethers.parseUnits(rawAmount, 6);
+const v19Read = getReadContract(v19Addr, V19_ABI);
+
+if (!isDeposit) {
+await v19Read.withdrawFeeReserveSeed.staticCall(amt, { from: activeAddress });
+await runAction("Admin seed withdrawal", [txCall(v19Addr, V19_ABI, "withdrawFeeReserveSeed", [amt])]);
+return;
+}
+
+const tokenRead = getReadContract(inrpAddr, ERC20_ABI);
+const [balance, allowance] = await Promise.all([
+tokenRead.balanceOf(activeAddress),
+tokenRead.allowance(activeAddress, v19Addr)
+]);
+if (balance < amt) throw new Error("Insufficient INRP balance. Required: " + ethers.formatUnits(amt, 6) + ", available: " + ethers.formatUnits(balance, 6) + ".");
+
+// Safe proposals are separate: approve must be executed on-chain before deposit is proposed.
+if (allowance < amt) {
+if (safeMode) {
+await submitCalls([txCall(inrpAddr, ERC20_ABI, "approve", [v19Addr, amt])], "INRP seed allowance approval");
+logMsg("Execute the INRP approval proposal in Safe, wait for confirmation, then click Approve & Deposit Seed INRP again.");
+return;
+}
+const approveTx = await signer.sendTransaction(txCall(inrpAddr, ERC20_ABI, "approve", [v19Addr, amt]));
+logMsg("INRP approval submitted: " + approveTx.hash);
+const approveReceipt = await approveTx.wait();
+if (!approveReceipt || approveReceipt.status !== 1) throw new Error("INRP approval transaction failed.");
+const updatedAllowance = await tokenRead.allowance(activeAddress, v19Addr);
+if (updatedAllowance < amt) throw new Error("Approval mined, but the V19 allowance is still below the requested seed amount.");
+}
+
+// Simulate from the actual owner/Safe address to catch onlyOwner, token, and contract reverts before submission.
+await v19Read.depositFeeReserveSeed.staticCall(amt, { from: activeAddress });
+await runAction("Admin seed deposit", [txCall(v19Addr, V19_ABI, "depositFeeReserveSeed", [amt])]);
+} catch (e) { logMsg("Seed action error: " + (e.shortMessage || e.reason || e.message)); }
 }
 async function settleInrpYield() {
 try {
@@ -651,22 +676,6 @@ if (!safeMode) logMsg("Safe context not detected. Connect an injected wallet or 
 }, 250);
 });
 </script>
-<div style="display:flex; align-items:center; gap:12px;">
-<svg xmlns="http://w3.org" width="44" height="44" viewBox="0 0 512 512" style="flex-shrink:0;">
-<circle cx="256" cy="256" r="240" fill="#007982" stroke="#38bdf8" stroke-width="10" />
-<path d="M126 132 H312 C394 132, 430 180, 430 238 C430 298, 390 344, 308 344 H228 L330 462 C280 458, 240 434, 212 392 L134 282 H292 C332 282, 352 262, 352 238 C352 214, 332 194, 292 194 H166 Z" fill="#ffffff" />
-<path d="M368 116 L422 116 L422 170 M364 174 L418 120" fill="none" stroke="#ffffff" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
-<text x="334" y="460" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="76" fill="#ffffff">P</text>
-</svg>
-<div>
-<div style="font-weight:800; font-size:20px; color:#ffffff; letter-spacing:-0.01em;">
-INRprime <span style="color:#14b8a6;">PERP DEX</span>
-</div>
-<div style="font-size:11px; letter-spacing:1.8px; color:#94a3b8; font-weight:700;">
-NEXT-GEN INRP PERPETUALS · TRADE LEVERAGE LIKE A TOKEN . LEVERAGE UPTO 100X . REAL USDT YIELD . SETTLE IN INRP . EARN IN USDT
-</div>
-</div>
-</div>
 </body>
 </html>
 
