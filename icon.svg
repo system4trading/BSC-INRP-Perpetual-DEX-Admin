@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="fullLogoSvg" width="460" height="440" viewBox="0 0 512 490">
+<rect width="512" height="490" fill="#ffffff"/>
+
+<!-- Deep Teal Circular Emblem -->
+<circle cx="256" cy="145" r="118" fill="#007982" stroke="#0b2240" stroke-width="3"/>
+
+<!-- Geometric White Stylized Rupee-P Monogram -->
+<path d="M192 84 H284 C324 84, 342 108, 342 136 C342 166, 322 188, 282 188 H242 L292 246 C268 244, 248 232, 234 212 L196 158 H274 C294 158, 304 148, 304 136 C304 124, 294 114, 274 114 H212 Z" fill="#ffffff"/>
+
+<!-- Small Upward Perpetual Accent Arrow -->
+<path d="M312 76 L338 76 L338 102 M310 104 L336 78" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+
+<!-- Small Bold Subscript 'P' Inside Bottom Right of Circle -->
+<text x="294" y="246" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="38" fill="#ffffff">P</text>
+
+<!-- Main Wordmark: INRprime -->
+<text x="256" y="346" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="78" letter-spacing="-1.5" fill="#0b2240">INRprime</text>
+
+<!-- Perp DEX Sub-label -->
+<text x="256" y="388" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="24" letter-spacing="8" fill="#007982">PERPETUAL DEX</text>
+
+<!-- Tagline -->
+<text x="256" y="432" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="18" letter-spacing="4.5" fill="#0b2240">NEXT-GEN INRP PERPETUALS</text>
+</svg>
